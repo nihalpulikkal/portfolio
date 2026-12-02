@@ -223,54 +223,134 @@ if ("IntersectionObserver" in window) {
   reveals.forEach((el) => el.classList.add("in-view"));
 }
 
-// Selected Work Carousel
+// Selected Work Infinite Left-to-Right Auto-Scroll Carousel
+const carouselShell = document.querySelector(".carousel-shell");
 const track = document.getElementById("work-track");
-const cards = Array.from(document.querySelectorAll(".work-card"));
+const rail = document.getElementById("work-rail");
 const dots = Array.from(document.querySelectorAll(".c-dot"));
 const prevBtn = document.getElementById("prev-card");
 const nextBtn = document.getElementById("next-card");
-let activeSlide = 1;
 
-function goToSlide(index, smooth = true) {
-  activeSlide = Math.max(0, Math.min(cards.length - 1, index));
-  const target = cards[activeSlide];
-  if (target && track) {
-    const offset = target.offsetLeft - (track.clientWidth - target.clientWidth) / 2;
-    track.scrollTo({ left: offset, behavior: smooth ? "smooth" : "auto" });
+if (track && rail) {
+  const originalCards = Array.from(rail.querySelectorAll(".work-card"));
+  const cardCount = originalCards.length;
+
+  // Duplicate once for seamless infinite wrap
+  originalCards.forEach((card) => {
+    const clone = card.cloneNode(true);
+    clone.setAttribute("aria-hidden", "true");
+    clone.querySelectorAll("a").forEach((a) => a.setAttribute("tabindex", "-1"));
+    rail.appendChild(clone);
+  });
+
+  const allCards = Array.from(rail.querySelectorAll(".work-card"));
+  const firstClone = allCards[cardCount];
+
+  let setWidth = 0;
+  let offsetX = 0;
+  let targetOffsetX = null;
+  let isPaused = false;
+  let activeSlide = 1;
+  let lastTime = performance.now();
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const speedPxPerSec = 52;
+
+  function measure() {
+    if (originalCards[0] && firstClone) {
+      setWidth = firstClone.offsetLeft - originalCards[0].offsetLeft;
+      if (offsetX === 0 && setWidth > 0) {
+        offsetX = -setWidth;
+      }
+    }
   }
-  cards.forEach((c, i) => c.classList.toggle("is-active", i === activeSlide));
-  dots.forEach((d, i) => d.classList.toggle("active", i === activeSlide));
-}
 
-if (prevBtn && nextBtn) {
-  prevBtn.addEventListener("click", () => goToSlide(activeSlide - 1));
-  nextBtn.addEventListener("click", () => goToSlide(activeSlide + 1));
+  function wrapOffset(val) {
+    if (setWidth <= 0) return val;
+    while (val >= 0) val -= setWidth;
+    while (val < -setWidth) val += setWidth;
+    return val;
+  }
+
+  function updateActiveCard() {
+    const viewCenter = track.clientWidth / 2;
+    let closestIdx = 0;
+    let minDist = Infinity;
+    allCards.forEach((card, i) => {
+      const cardCenter = card.offsetLeft + card.clientWidth / 2 + offsetX;
+      const dist = Math.abs(viewCenter - cardCenter);
+      if (dist < minDist) {
+        minDist = dist;
+        closestIdx = i;
+      }
+    });
+    activeSlide = closestIdx % cardCount;
+    allCards.forEach((c, i) => c.classList.toggle("is-active", i === closestIdx));
+    dots.forEach((d, i) => d.classList.toggle("active", i === activeSlide));
+  }
+
+  function goToSlide(index) {
+    measure();
+    if (setWidth <= 0) return;
+    const wrappedIndex = ((index % cardCount) + cardCount) % cardCount;
+    const card = originalCards[wrappedIndex];
+    const centered = track.clientWidth / 2 - (card.offsetLeft + card.clientWidth / 2);
+    targetOffsetX = wrapOffset(centered);
+    activeSlide = wrappedIndex;
+    dots.forEach((d, i) => d.classList.toggle("active", i === activeSlide));
+  }
+
+  function tick(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (setWidth <= 0) measure();
+
+    if (targetOffsetX !== null) {
+      let diff = targetOffsetX - offsetX;
+      if (diff > setWidth / 2) diff -= setWidth;
+      if (diff < -setWidth / 2) diff += setWidth;
+      if (Math.abs(diff) < 0.8) {
+        offsetX = targetOffsetX;
+        targetOffsetX = null;
+      } else {
+        offsetX += diff * 0.12;
+      }
+      offsetX = wrapOffset(offsetX);
+    } else if (!isPaused && !prefersReducedMotion && setWidth > 0) {
+      // Auto-scroll smoothly from left to right (increasing translateX)
+      offsetX = wrapOffset(offsetX + speedPxPerSec * dt);
+    }
+
+    rail.style.transform = `translate3d(${offsetX}px, 0, 0)`;
+    updateActiveCard();
+    requestAnimationFrame(tick);
+  }
+
+  if (carouselShell) {
+    carouselShell.addEventListener("mouseenter", () => { isPaused = true; });
+    carouselShell.addEventListener("mouseleave", () => { isPaused = false; });
+    carouselShell.addEventListener("focusin", () => { isPaused = true; });
+    carouselShell.addEventListener("focusout", () => { isPaused = false; });
+  }
+
+  if (prevBtn && nextBtn) {
+    prevBtn.addEventListener("click", () => goToSlide(activeSlide - 1));
+    nextBtn.addEventListener("click", () => goToSlide(activeSlide + 1));
+  }
+
   dots.forEach((dot) => {
     dot.addEventListener("click", () => goToSlide(Number(dot.dataset.slide)));
   });
 
-  if (track) {
-    track.addEventListener(
-      "scroll",
-      () => {
-        const center = track.scrollLeft + track.clientWidth / 2;
-        let closest = 0;
-        let minDist = Infinity;
-        cards.forEach((card, i) => {
-          const cardCenter = card.offsetLeft + card.clientWidth / 2;
-          const dist = Math.abs(center - cardCenter);
-          if (dist < minDist) {
-            minDist = dist;
-            closest = i;
-          }
-        });
-        activeSlide = closest;
-        cards.forEach((c, i) => c.classList.toggle("is-active", i === closest));
-        dots.forEach((d, i) => d.classList.toggle("active", i === closest));
-      },
-      { passive: true }
-    );
-    window.addEventListener("load", () => goToSlide(1, false));
+  window.addEventListener("resize", measure);
+  measure();
+  if (prefersReducedMotion) {
+    goToSlide(1);
+    if (targetOffsetX !== null) offsetX = targetOffsetX;
+    rail.style.transform = `translate3d(${offsetX}px, 0, 0)`;
+    updateActiveCard();
+  } else {
+    requestAnimationFrame(tick);
   }
 }
 

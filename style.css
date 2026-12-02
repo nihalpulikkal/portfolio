@@ -626,30 +626,27 @@ button:focus-visible {
 }
 
 .carousel-track {
-  display: flex;
-  gap: 2rem;
-  padding: 1rem max(2rem, calc((100vw - 1200px) / 2 + 2rem)) 2rem;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  cursor: grab;
-  perspective: 1200px;
+  padding: 1.25rem 0 2rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
 }
 
-.carousel-track::-webkit-scrollbar {
-  display: none;
+.carousel-rail {
+  display: flex;
+  gap: 2rem;
+  width: max-content;
+  will-change: transform;
 }
 
 .work-card {
-  flex: 0 0 min(680px, 84vw);
-  scroll-snap-align: center;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
-  transform: scale(0.94) rotateY(4deg);
-  opacity: 0.72;
+  flex: 0 0 min(640px, 82vw);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  opacity: 0.86;
 }
 
-.work-card.is-active {
-  transform: scale(1) rotateY(0deg);
+.work-card.is-active,
+.work-card:hover {
   opacity: 1;
 }
 
