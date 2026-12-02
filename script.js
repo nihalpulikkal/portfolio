@@ -1,42 +1,14 @@
-const THEME_KEY = "nihal_portfolio_theme_v1";
-
 const siteHeader = document.getElementById("site-header");
-const scrollProgress = document.getElementById("scroll-progress");
-const themeToggle = document.getElementById("theme-toggle");
-const themeIcon = document.getElementById("theme-icon");
 const menuToggle = document.getElementById("menu-toggle");
 const navMenu = document.getElementById("nav-menu");
-const navLinks = document.querySelectorAll("a[data-nav]");
-const sections = document.querySelectorAll("main section[id]");
-const filterButtons = document.querySelectorAll(".filter-btn");
-const projectCards = document.querySelectorAll(".project-card");
-const copyEmailBtn = document.getElementById("copy-email-btn");
-const copyStatus = document.getElementById("copy-status");
-const revealEls = document.querySelectorAll(".reveal");
-const spotlightCards = document.querySelectorAll(".spotlight-card");
+const scrollPill = document.getElementById("scroll-pill");
+const scrollPillText = document.getElementById("scroll-pill-text");
+const scrollPillIcon = document.getElementById("scroll-pill-icon");
 
-function applyTheme(theme) {
-  const isDark = theme === "dark";
-  document.body.classList.toggle("dark", isDark);
-  themeIcon.textContent = isDark ? "☀" : "☾";
-  localStorage.setItem(THEME_KEY, theme);
-}
-
-const savedTheme = localStorage.getItem(THEME_KEY);
-if (savedTheme) {
-  applyTheme(savedTheme);
-} else {
-  applyTheme("dark");
-}
-
-themeToggle.addEventListener("click", () => {
-  const next = document.body.classList.contains("dark") ? "light" : "dark";
-  applyTheme(next);
-});
-
+// Mobile menu toggle
 menuToggle.addEventListener("click", () => {
-  const isOpen = navMenu.classList.toggle("open");
-  menuToggle.setAttribute("aria-expanded", String(isOpen));
+  const open = navMenu.classList.toggle("open");
+  menuToggle.setAttribute("aria-expanded", String(open));
 });
 
 navMenu.querySelectorAll("a").forEach((link) => {
@@ -46,88 +18,292 @@ navMenu.querySelectorAll("a").forEach((link) => {
   });
 });
 
-// Scroll progress bar + sticky header state
-function onScroll() {
-  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-  const progress = docHeight > 0 ? Math.min(100, (window.scrollY / docHeight) * 100) : 0;
-  scrollProgress.style.width = `${progress}%`;
-  siteHeader.classList.toggle("scrolled", window.scrollY > 12);
+// Subtle hero starfield canvas (monochrome)
+const starCanvas = document.getElementById("hero-stars");
+if (starCanvas) {
+  const sCtx = starCanvas.getContext("2d");
+  const stars = Array.from({ length: 70 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    r: Math.random() * 1.3 + 0.3,
+    a: Math.random() * 0.55 + 0.15,
+    s: Math.random() * 0.008 + 0.002,
+  }));
+
+  function resizeStars() {
+    starCanvas.width = starCanvas.offsetWidth * window.devicePixelRatio;
+    starCanvas.height = starCanvas.offsetHeight * window.devicePixelRatio;
+  }
+
+  resizeStars();
+  window.addEventListener("resize", resizeStars);
+
+  let tick = 0;
+  function drawStars() {
+    tick += 1;
+    const w = starCanvas.width;
+    const h = starCanvas.height;
+    sCtx.clearRect(0, 0, w, h);
+    for (const star of stars) {
+      const alpha = star.a + Math.sin(tick * star.s * 6) * 0.2;
+      sCtx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.08, alpha)})`;
+      sCtx.beginPath();
+      sCtx.arc(star.x * w, star.y * h, star.r * window.devicePixelRatio, 0, Math.PI * 2);
+      sCtx.fill();
+    }
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      requestAnimationFrame(drawStars);
+    }
+  }
+  drawStars();
 }
 
-window.addEventListener("scroll", onScroll, { passive: true });
-onScroll();
+// Scroll-driven monochrome particle vortex & flowing ribbon canvas
+const transitionStage = document.getElementById("transition-stage");
+const motionCanvas = document.getElementById("motion-canvas");
+const stageCaption = document.getElementById("stage-caption");
+const stepNums = document.querySelectorAll(".step-num");
+const stepFills = document.querySelectorAll(".step-line i");
 
-// Scroll-triggered reveal animations
+if (transitionStage && motionCanvas) {
+  const ctx = motionCanvas.getContext("2d");
+  const particles = Array.from({ length: 160 }, (_, idx) => ({
+    angle: (idx / 160) * Math.PI * 2,
+    radiusOffset: (Math.random() - 0.5) * 90,
+    size: Math.random() * 2 + 0.7,
+    speed: (Math.random() * 0.4 + 0.25) * (idx % 2 === 0 ? 1 : -1),
+  }));
+
+  function resizeMotion() {
+    motionCanvas.width = motionCanvas.offsetWidth * window.devicePixelRatio;
+    motionCanvas.height = motionCanvas.offsetHeight * window.devicePixelRatio;
+  }
+  resizeMotion();
+  window.addEventListener("resize", resizeMotion);
+
+  function renderTransitionFrame() {
+    const rect = transitionStage.getBoundingClientRect();
+    const total = Math.max(1, transitionStage.offsetHeight - window.innerHeight);
+    const progress = Math.min(1, Math.max(0, -rect.top / total));
+
+    const w = motionCanvas.width;
+    const h = motionCanvas.height;
+    const dpr = window.devicePixelRatio || 1;
+
+    // Smooth dark -> off-white background crossfade
+    const bgPhase = Math.min(1, Math.max(0, (progress - 0.35) / 0.45));
+    const lum = Math.round(9 + bgPhase * 237);
+    ctx.fillStyle = `rgb(${lum}, ${lum}, ${lum + (bgPhase > 0.5 ? -1 : 2)})`;
+    ctx.fillRect(0, 0, w, h);
+
+    // Update overlay text color & steps
+    const isLightBg = bgPhase > 0.55;
+    stageCaption.style.color = isLightBg ? "#09090b" : "#fafafa";
+    transitionStage.querySelector(".transition-overlay").style.color = isLightBg ? "#09090b" : "#fafafa";
+
+    stepNums.forEach((n, i) => n.classList.toggle("active", progress >= i * 0.38));
+    if (stepFills[0]) stepFills[0].style.width = `${Math.min(100, (progress / 0.45) * 100)}%`;
+    if (stepFills[1]) stepFills[1].style.width = `${Math.min(100, Math.max(0, ((progress - 0.45) / 0.45) * 100))}%`;
+
+    const cx = w * 0.5;
+    const cy = h * 0.46;
+    const baseR = Math.min(w, h) * 0.22;
+
+    // Phase 1: Tilted monochrome ring + swirling particles
+    if (progress < 0.72) {
+      const ringAlpha = 1 - Math.max(0, (progress - 0.45) / 0.27);
+      ctx.save();
+      ctx.translate(cx - progress * w * 0.08, cy);
+      ctx.rotate(-0.35 + progress * 1.4);
+      ctx.scale(1, 0.78 + progress * 0.2);
+
+      const grad = ctx.createLinearGradient(-baseR, -baseR, baseR, baseR);
+      grad.addColorStop(0, `rgba(255,255,255,${0.9 * ringAlpha})`);
+      grad.addColorStop(0.5, `rgba(161,161,170,${0.65 * ringAlpha})`);
+      grad.addColorStop(1, `rgba(39,39,42,${0.8 * ringAlpha})`);
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 18 * dpr;
+      ctx.beginPath();
+      ctx.arc(0, 0, baseR, 0.2, Math.PI * 1.85);
+      ctx.stroke();
+
+      for (const p of particles) {
+        const a = p.angle + progress * 4.5 * p.speed;
+        const r = baseR + p.radiusOffset * dpr * (0.6 + progress);
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        ctx.fillStyle = isLightBg
+          ? `rgba(24,24,27,${0.35 * ringAlpha})`
+          : `rgba(255,255,255,${0.65 * ringAlpha})`;
+        ctx.beginPath();
+        ctx.arc(px, py, p.size * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Phase 2: Flowing monochrome ribbon wave sweeping across
+    if (progress > 0.28) {
+      const waveAlpha = Math.min(1, (progress - 0.28) / 0.35);
+      ctx.save();
+      const ribbonGrad = ctx.createLinearGradient(w * 0.1, h * 0.7, w * 0.9, h * 0.25);
+      ribbonGrad.addColorStop(0, `rgba(113,113,122,${0.35 * waveAlpha})`);
+      ribbonGrad.addColorStop(0.5, `rgba(24,24,27,${0.85 * waveAlpha})`);
+      ribbonGrad.addColorStop(1, `rgba(212,212,216,${0.9 * waveAlpha})`);
+
+      ctx.strokeStyle = isLightBg ? ribbonGrad : `rgba(255,255,255,${0.45 * waveAlpha})`;
+      ctx.lineWidth = 22 * dpr;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      const startX = w * 0.12;
+      const endX = startX + w * 0.76 * Math.min(1, (progress - 0.25) / 0.65);
+      for (let x = startX; x <= endX; x += 8 * dpr) {
+        const norm = (x - startX) / (w * 0.76);
+        const y =
+          h * 0.62 -
+          norm * h * 0.26 +
+          Math.sin(norm * Math.PI * 2.4 - progress * 4) * (42 * dpr);
+        if (x === startX) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  window.addEventListener("scroll", () => requestAnimationFrame(renderTransitionFrame), { passive: true });
+  window.addEventListener("resize", renderTransitionFrame);
+  renderTransitionFrame();
+}
+
+// Header theme switch when scrolling into light sections + floating pill state
+const workSection = document.getElementById("work");
+function updateChromeOnScroll() {
+  const y = window.scrollY;
+  siteHeader.classList.toggle("scrolled", y > 20);
+  if (workSection) {
+    const workTop = workSection.getBoundingClientRect().top;
+    siteHeader.classList.toggle("over-light", workTop <= 80);
+  }
+  if (y < window.innerHeight * 0.65) {
+    scrollPillText.textContent = "SCROLL TO";
+    scrollPillIcon.innerHTML = "&darr;";
+    scrollPill.setAttribute("href", "#work");
+  } else if (y + window.innerHeight >= document.documentElement.scrollHeight - 120) {
+    scrollPillText.textContent = "BACK TO TOP";
+    scrollPillIcon.innerHTML = "&uarr;";
+    scrollPill.setAttribute("href", "#hero");
+  } else {
+    scrollPillText.textContent = "EXPLORING WORK";
+    scrollPillIcon.innerHTML = "&bull;";
+    scrollPill.setAttribute("href", "#contact");
+  }
+}
+
+window.addEventListener("scroll", updateChromeOnScroll, { passive: true });
+updateChromeOnScroll();
+
+// Scroll reveal animations
+const reveals = document.querySelectorAll(".reveal");
 if ("IntersectionObserver" in window) {
-  const revealObserver = new IntersectionObserver(
+  const io = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
           entry.target.classList.add("in-view");
-          revealObserver.unobserve(entry.target);
+          io.unobserve(entry.target);
         }
       });
     },
-    { threshold: 0.12, rootMargin: "0px 0px -30px 0px" }
+    { threshold: 0.14 }
   );
-
-  revealEls.forEach((el) => revealObserver.observe(el));
-
-  // Active nav highlight based on visible section
-  const navObserver = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          const id = entry.target.getAttribute("id");
-          navLinks.forEach((link) => {
-            link.classList.toggle("active", link.dataset.nav === id);
-          });
-        }
-      });
-    },
-    { rootMargin: "-40% 0px -50% 0px" }
-  );
-
-  sections.forEach((sec) => navObserver.observe(sec));
+  reveals.forEach((el) => io.observe(el));
 } else {
-  revealEls.forEach((el) => el.classList.add("in-view"));
+  reveals.forEach((el) => el.classList.add("in-view"));
 }
 
-// Cursor-tracking radial spotlight on cards
-spotlightCards.forEach((card) => {
-  card.addEventListener("pointermove", (event) => {
-    const rect = card.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-    card.style.setProperty("--mx", `${x}px`);
-    card.style.setProperty("--my", `${y}px`);
-  });
-});
+// Selected Work Carousel
+const track = document.getElementById("work-track");
+const cards = Array.from(document.querySelectorAll(".work-card"));
+const dots = Array.from(document.querySelectorAll(".c-dot"));
+const prevBtn = document.getElementById("prev-card");
+const nextBtn = document.getElementById("next-card");
+let activeSlide = 1;
 
-// Project category filtering
-filterButtons.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const filter = btn.dataset.filter;
-    filterButtons.forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-
-    projectCards.forEach((card) => {
-      const match = filter === "all" || card.dataset.category === filter;
-      card.classList.toggle("hidden", !match);
-      if (match) {
-        card.classList.add("in-view");
-      }
-    });
-  });
-});
-
-// Copy email with feedback
-copyEmailBtn.addEventListener("click", async () => {
-  const email = "nihalpulikkal82@gmail.com";
-  try {
-    await navigator.clipboard.writeText(email);
-    copyStatus.textContent = "Copied nihalpulikkal82@gmail.com to clipboard.";
-  } catch {
-    copyStatus.textContent = `Email: ${email}`;
+function goToSlide(index, smooth = true) {
+  activeSlide = Math.max(0, Math.min(cards.length - 1, index));
+  const target = cards[activeSlide];
+  if (target && track) {
+    const offset = target.offsetLeft - (track.clientWidth - target.clientWidth) / 2;
+    track.scrollTo({ left: offset, behavior: smooth ? "smooth" : "auto" });
   }
+  cards.forEach((c, i) => c.classList.toggle("is-active", i === activeSlide));
+  dots.forEach((d, i) => d.classList.toggle("active", i === activeSlide));
+}
+
+if (prevBtn && nextBtn) {
+  prevBtn.addEventListener("click", () => goToSlide(activeSlide - 1));
+  nextBtn.addEventListener("click", () => goToSlide(activeSlide + 1));
+  dots.forEach((dot) => {
+    dot.addEventListener("click", () => goToSlide(Number(dot.dataset.slide)));
+  });
+
+  if (track) {
+    track.addEventListener(
+      "scroll",
+      () => {
+        const center = track.scrollLeft + track.clientWidth / 2;
+        let closest = 0;
+        let minDist = Infinity;
+        cards.forEach((card, i) => {
+          const cardCenter = card.offsetLeft + card.clientWidth / 2;
+          const dist = Math.abs(center - cardCenter);
+          if (dist < minDist) {
+            minDist = dist;
+            closest = i;
+          }
+        });
+        activeSlide = closest;
+        cards.forEach((c, i) => c.classList.toggle("is-active", i === closest));
+        dots.forEach((d, i) => d.classList.toggle("active", i === closest));
+      },
+      { passive: true }
+    );
+    window.addEventListener("load", () => goToSlide(1, false));
+  }
+}
+
+// FAQ Accordion
+document.querySelectorAll(".acc-trigger").forEach((trigger) => {
+  trigger.addEventListener("click", () => {
+    const item = trigger.closest(".acc-item");
+    const wasOpen = item.classList.contains("open");
+    document.querySelectorAll(".acc-item").forEach((el) => {
+      el.classList.remove("open");
+      el.querySelector(".acc-trigger").setAttribute("aria-expanded", "false");
+    });
+    if (!wasOpen) {
+      item.classList.add("open");
+      trigger.setAttribute("aria-expanded", "true");
+    }
+  });
 });
+
+// Copy email
+const copyEmailBtn = document.getElementById("copy-email-btn");
+const copyStatus = document.getElementById("copy-status");
+if (copyEmailBtn) {
+  copyEmailBtn.addEventListener("click", async () => {
+    const email = "nihalpulikkal82@gmail.com";
+    try {
+      await navigator.clipboard.writeText(email);
+      copyStatus.textContent = "Copied!";
+    } catch {
+      copyStatus.textContent = email;
+    }
+    setTimeout(() => {
+      copyStatus.textContent = "";
+    }, 2200);
+  });
+}
